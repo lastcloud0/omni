@@ -417,7 +417,11 @@ export function OmniMap() {
 
   /** 현위치로 이동 + 마커 표시. */
   const myLocMarker = useRef<Marker | null>(null);
-  const goToMyLocation = async () => {
+  const [locConsentOpen, setLocConsentOpen] = useState(false);
+  const LOC_CONSENT_KEY = "omni.map.locConsent.v1";
+
+  /** 실제 위치 획득 + 지도 이동 (동의 후 실행). */
+  const runLocate = async () => {
     setVoiceHint("현위치 확인 중…");
     const loc = await getMyLocation();
     if (!loc) {
@@ -435,6 +439,28 @@ export function OmniMap() {
     autoTilted.current = true;
     map.flyTo({ center: loc, zoom: 16, pitch: TILT, duration: 2000, essential: true });
     setVoiceHint("현위치");
+  };
+
+  /** 현위치 버튼 진입점: 최초 1회 동의 모달, 이후엔 바로 실행. */
+  const goToMyLocation = () => {
+    let consented = false;
+    try {
+      consented = localStorage.getItem(LOC_CONSENT_KEY) === "1";
+    } catch {
+      /* ignore */
+    }
+    if (consented) runLocate();
+    else setLocConsentOpen(true);
+  };
+
+  const acceptLocConsent = () => {
+    try {
+      localStorage.setItem(LOC_CONSENT_KEY, "1");
+    } catch {
+      /* ignore */
+    }
+    setLocConsentOpen(false);
+    runLocate();
   };
 
   /** 경로 전체를 3D로 담은 뒤, 경로를 따라 카메라가 훑는다 (팔란티어풍). */
@@ -760,6 +786,34 @@ export function OmniMap() {
       {/* 인라인 스타일 필수: maplibre-gl.css의 .maplibregl-map{position:relative}가
           Tailwind .absolute를 덮어써서(같은 특이도, 나중 로드) 높이가 0이 된다. */}
       <div ref={holder} style={{ position: "absolute", inset: 0 }} />
+
+      {/* 현위치 동의 모달 — 최초 1회. 브라우저 권한창 전에 목적·비저장 고지. */}
+      {locConsentOpen && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 px-5 backdrop-blur-sm">
+          <div className="glass w-[min(92vw,360px)] rounded-2xl p-5">
+            <div className="mb-2 text-[15px] font-medium text-sky-50">현위치 사용 안내</div>
+            <p className="mb-4 text-[13px] leading-relaxed text-slate-300">
+              현위치를 지도에 표시하기 위해 기기의 위치 정보를 사용합니다.
+              위치는 <span className="text-sky-200">저장·전송되지 않으며</span> 이 화면에
+              표시하는 용도로만 쓰입니다. 다음 단계에서 브라우저가 위치 권한을 물어봅니다.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                onClick={() => setLocConsentOpen(false)}
+                className="rounded-lg border border-white/15 px-3 py-1.5 text-[13px] text-slate-300 transition hover:border-sky-400/50 hover:text-sky-100"
+              >
+                취소
+              </button>
+              <button
+                onClick={acceptLocConsent}
+                className="glass-btn rounded-lg px-4 py-1.5 text-[13px] font-medium"
+              >
+                허용
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* POI 클릭 정보카드 — 홀로그램 글래스. 클릭 지점 위에 뜬다. */}
       {card && (
