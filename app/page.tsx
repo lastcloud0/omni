@@ -168,11 +168,11 @@ export default function Home() {
             if (!isDesktop) return null; // 모바일은 아래 별도 블록
             return b.href ? (
               <motion.a key={b.label} href={b.href} {...common}>
-                <MiniOrb label={b.label} size={64} mounted={menu} />
+                <MiniOrb label={b.label} size={64} mounted={menu} hue={STATUS_HUE[status] ?? 0} />
               </motion.a>
             ) : (
               <motion.button key={b.label} onClick={b.onClick} {...common}>
-                <MiniOrb label={b.label} size={64} mounted={menu} />
+                <MiniOrb label={b.label} size={64} mounted={menu} hue={STATUS_HUE[status] ?? 0} />
               </motion.button>
             );
           })}
@@ -186,13 +186,13 @@ export default function Home() {
               style={{ transform: "translate(-50%, 160px)" }}
             >
               <button onClick={() => { setChatOpen(true); if (!awake) toggleAwake(); }}>
-                <MiniOrb label="CHAT" size={60} mounted={menu} />
+                <MiniOrb label="CHAT" size={60} mounted={menu} hue={STATUS_HUE[status] ?? 0} />
               </button>
               <a href="/map">
-                <MiniOrb label="MAP" size={60} mounted={menu} />
+                <MiniOrb label="MAP" size={60} mounted={menu} hue={STATUS_HUE[status] ?? 0} />
               </a>
               <a href="/vision">
-                <MiniOrb label="VISION" size={60} mounted={menu} />
+                <MiniOrb label="VISION" size={60} mounted={menu} hue={STATUS_HUE[status] ?? 0} />
               </a>
             </div>
           )}

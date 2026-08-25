@@ -1,18 +1,17 @@
 "use client";
 
-import { Icon3D } from "@/components/Icon3D";
+import { GradientOrb } from "@/components/GradientOrb";
 
 interface Props {
   label: string;
   size?: number;
   /** 강조(활성) — 크기 강화. */
   active?: boolean;
-  /** (구버전 호환용, 현재 3D 아이콘에선 미사용) */
+  /** 코어와 색을 맞추는 hue(도). 코어 STATUS_HUE와 동일 값 주면 완전 통일. */
   hue?: number;
   /**
-   * 3D 캔버스를 실제로 마운트할지. 메뉴가 열려 보일 때만 true로 주면,
-   * R3F가 정확한 컨테이너 크기를 측정하고 WebGL 컨텍스트도 그때만 쓴다.
-   * false면 캔버스를 안 만든다(닫힘 상태 = 컨텍스트 0).
+   * 셰이더 캔버스를 실제로 마운트할지. 메뉴가 열려 보일 때만 true로 주면
+   * R3F가 정확한 크기를 측정하고 WebGL 컨텍스트도 그때만 쓴다.
    */
   mounted?: boolean;
 }
@@ -24,48 +23,52 @@ const ICON_SRC: Record<string, string> = {
   CHAT: "/icon-chat.svg",
 };
 
-/** 라벨 → 3D 재질 색 (SVG 그라디언트 톤에 맞춤: 보라→파랑). */
-const ICON_COLOR: Record<string, string> = {
-  VISION: "#c394f7",
-  MAP: "#8fb0ff",
-  CHAT: "#a9b6ff",
-};
-
 /**
- * 위성 메뉴 버튼 본체 — SVG를 실제 3D로 압출한 아이콘(Icon3D).
- * 천천히 회전·부유한다. (glb 받으면 Icon3D 내부만 교체)
+ * 위성 메뉴 버튼 본체 — **메인 코어와 동일한 GradientOrb 셰이더**를 미니 오브로 깔고,
+ * 그 위에 아이콘 심볼(흰색)을 올린다. 각 아이콘이 코어의 미니 버전처럼 보인다.
  */
-export function MiniOrb({ label, size = 60, active = false, mounted = true }: Props) {
+export function MiniOrb({ label, size = 60, active = false, hue = 0, mounted = true }: Props) {
   const key = label.toUpperCase();
   const src = ICON_SRC[key];
   if (!src) return null;
   return (
     <span
-      className="relative block"
+      className="relative block overflow-hidden rounded-full"
       style={{
         width: size,
         height: size,
         lineHeight: 0,
-        opacity: 0.8,
         transform: active ? "scale(1.06)" : undefined,
         transition: "transform 160ms ease",
-        // 글래스모피즘 타일 (아이콘 뒤 프리즈드 글래스). white 0.25는 다크UI에서
-        // 밝아 0.14로 톤다운 — 원하면 올리면 됨.
-        background: "rgba(255,255,255,0.14)",
-        backdropFilter: "blur(10px)",
-        WebkitBackdropFilter: "blur(10px)",
-        borderRadius: 16,
-        border: "1px solid rgba(255,255,255,0.18)",
-        boxShadow: "0px 8px 32px rgba(31,38,135,0.37)",
+        // 닫힘/대기 시 보이는 정적 다크 오브(코어 톤). 캔버스가 뜨면 그 위를 덮는다.
+        background:
+          "radial-gradient(circle at 38% 32%, #2b2352 0%, #141034 45%, #06040f 100%)",
+        boxShadow: "0 0 14px rgba(99,102,241,0.45), inset 0 1px 6px rgba(180,200,255,0.15)",
       }}
     >
-      {mounted ? (
-        <Icon3D src={src} color={ICON_COLOR[key] ?? "#a9b6ff"} size={size} />
-      ) : (
-        // 닫힘/대기 상태: 캔버스 없이 평면 아이콘 (컨텍스트 0)
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={src} alt={label} width={size} height={size} draggable={false} />
+      {/* 메인 코어와 동일 셰이더 */}
+      {mounted && (
+        <span className="absolute inset-0">
+          <GradientOrb
+            className="pointer-events-none"
+            config={{ hue, rotationSpeed: 0.3 }}
+          />
+        </span>
       )}
+      {/* 아이콘 심볼 — 흰색 실루엣, 오브 위에 */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={src}
+        alt={label}
+        draggable={false}
+        className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
+        style={{
+          width: Math.round(size * 0.5),
+          height: Math.round(size * 0.5),
+          filter: "brightness(0) invert(1) drop-shadow(0 1px 2px rgba(0,0,0,0.5))",
+          opacity: 0.95,
+        }}
+      />
     </span>
   );
 }
