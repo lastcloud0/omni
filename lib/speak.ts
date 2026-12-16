@@ -23,7 +23,27 @@ export function stopSpeaking() {
  * otherwise falls back to the browser's SpeechSynthesis. Resolves when audio
  * finishes so the caller can return OMNI to its idle/listening state.
  */
-export async function speak(text: string): Promise<void> {
+/**
+ * 음성으로 읽기 전에 마크다운/특수문자를 정리한다.
+ * (AI 답변의 **굵게**, *, #, -, 코드블록 등을 TTS가 "별표"로 읽는 문제 방지)
+ */
+export function cleanForSpeech(raw: string): string {
+  return raw
+    .replace(/```[\s\S]*?```/g, " ") // 코드블록 제거
+    .replace(/`([^`]+)`/g, "$1") // 인라인 코드
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1") // 링크/이미지 → 텍스트만
+    .replace(/[*_~#>]+/g, " ") // ** * _ ~ # > 제거
+    .replace(/^\s*[-•]\s+/gm, "") // 목록 머리표
+    .replace(/^\s*\d+\.\s+/gm, "") // 번호 목록
+    .replace(/\|/g, " ") // 표 구분
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/\n{2,}/g, ". ") // 문단 → 쉼표쉬기
+    .replace(/\n/g, " ")
+    .trim();
+}
+
+export async function speak(raw: string): Promise<void> {
+  const text = cleanForSpeech(raw);
   if (!text.trim()) return;
 
   // Try server-side ElevenLabs first.
