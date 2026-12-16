@@ -1,13 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { useOmni, type CtaAction } from "@/hooks/useOmni";
 import type { MapIntent } from "@/lib/mapIntent";
 import { useAudioLevel } from "@/hooks/useAudioLevel";
 import { GradientOrb } from "@/components/GradientOrb";
-import { MiniOrb } from "@/components/MiniOrb";
 
 // 상태별 오브 색조(hue 회전)
 const STATUS_HUE: Record<string, number> = {
@@ -68,24 +67,6 @@ export default function Home() {
   const levelRef = useRef(0);
   levelRef.current = level; // 셰이더 오브에 음성 레벨 전달(리렌더 없이)
   const [draft, setDraft] = useState("");
-  const [menu, setMenu] = useState(false); // 구체 호버/터치 시 위성 메뉴
-  // 데스크톱/모바일 중 한 세트만 렌더 → WebGL 컨텍스트 절반으로.
-  const [isDesktop, setIsDesktop] = useState(true);
-  useEffect(() => {
-    const mq = window.matchMedia("(min-width: 640px)");
-    const on = () => setIsDesktop(mq.matches);
-    on();
-    mq.addEventListener("change", on);
-    return () => mq.removeEventListener("change", on);
-  }, []);
-  const closeT = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const openMenu = () => {
-    if (closeT.current) clearTimeout(closeT.current);
-    setMenu(true);
-  };
-  const closeMenu = () => {
-    closeT.current = setTimeout(() => setMenu(false), 260); // 버튼으로 이동할 틈
-  };
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -108,17 +89,14 @@ export default function Home() {
         draggable={false}
       />
 
-      {/* 중앙: 구체 + 세포분열 미니코어 위성 메뉴 */}
+      {/* 중앙: 코어(음성 허브) — 탭하면 말하던 것 중단 */}
       <section className="flex flex-1 items-center justify-center">
-        {/* 호버 기준 = 이 원 하나 (메인코어 + 약 200px). 경계가 단일이라 깜빡임 없음 */}
         <div
           className="relative flex items-center justify-center rounded-full"
           style={{ width: 620, height: 620, maxWidth: "92vmin", maxHeight: "92vmin" }}
-          onMouseEnter={openMenu}
-          onMouseLeave={closeMenu}
         >
           <button
-            onClick={() => (speaking ? interrupt() : setMenu((m) => !m))}
+            onClick={() => { if (speaking) interrupt(); }}
             aria-label="OMNI"
             className="relative h-[420px] w-[420px] max-w-[92vmin]"
             style={{ maxHeight: "92vmin" }}
@@ -128,78 +106,6 @@ export default function Home() {
               config={{ hue: STATUS_HUE[status] ?? 0, rotationSpeed: speaking ? 0.6 : 0.3 }}
             />
           </button>
-
-          {/* 미니 코어 버튼 — 코어 중심 기준 원형 배치, "하단 중앙부터" 대칭으로 채운다.
-              (0°=오른쪽, 90°=아래) 바닥 90°를 중심으로 GAP 간격. 개수가 늘어도
-              start를 다시 계산하므로 항상 바닥 중앙 정렬을 유지한다. */}
-          {(() => {
-            const items = [
-              { label: "VISION", href: "/vision" },
-              { label: "MAP", href: "/map" },
-              { label: "STOCKS", href: "/stocks" },
-              { label: "CHAT", onClick: () => { setChatOpen(true); if (!awake) toggleAwake(); } },
-            ];
-            const R = 240;
-            const GAP = 46; // 아이콘 간 각도
-            const start = 90 - ((items.length - 1) * GAP) / 2; // 바닥 중앙 대칭
-            return items.map((o, idx) => {
-              const deg = start + idx * GAP;
-              return {
-                ...o,
-                dx: Math.round(R * Math.cos((deg * Math.PI) / 180)),
-                dy: Math.round(R * Math.sin((deg * Math.PI) / 180)),
-              };
-            });
-          })().map((b, i) => {
-            const common = {
-              initial: false as const,
-              // scale은 넣지 않는다: R3F가 마운트 시 축소된 크기로 측정해 아이콘이 작아지는 버그.
-              // 위치(spring) + 투명도만으로 "코어에서 솟아나는" 연출.
-              animate: menu
-                ? { x: b.dx, y: b.dy, opacity: 1 }
-                : { x: 0, y: 0, opacity: 0 },
-              transition: { type: "spring" as const, stiffness: 280, damping: 22, delay: i * 0.05 },
-              style: {
-                marginLeft: -32, // 버튼(64) 절반 보정 → 중심이 코어 중심에 일치
-                marginTop: -32,
-                pointerEvents: (menu ? "auto" : "none") as "auto" | "none",
-              },
-              className: "absolute left-1/2 top-1/2 z-20 block",
-            };
-            if (!isDesktop) return null; // 모바일은 아래 별도 블록
-            return b.href ? (
-              <motion.a key={b.label} href={b.href} {...common}>
-                <MiniOrb label={b.label} size={64} mounted={menu} hue={STATUS_HUE[status] ?? 0} />
-              </motion.a>
-            ) : (
-              <motion.button key={b.label} onClick={b.onClick} {...common}>
-                <MiniOrb label={b.label} size={64} mounted={menu} hue={STATUS_HUE[status] ?? 0} />
-              </motion.button>
-            );
-          })}
-
-          {/* 모바일: 구체 아래 미니코어 (코어 중심 기준 아래로) */}
-          {!isDesktop && (
-            <div
-              className={`absolute left-1/2 top-1/2 z-20 flex gap-4 transition-opacity duration-300 ${
-                menu ? "opacity-100" : "pointer-events-none opacity-0"
-              }`}
-              style={{ transform: "translate(-50%, 160px)" }}
-            >
-              <button onClick={() => { setChatOpen(true); if (!awake) toggleAwake(); }}>
-                <MiniOrb label="CHAT" size={56} mounted={menu} hue={STATUS_HUE[status] ?? 0} />
-              </button>
-              <a href="/stocks">
-                <MiniOrb label="STOCKS" size={56} mounted={menu} hue={STATUS_HUE[status] ?? 0} />
-              </a>
-              <a href="/map">
-                <MiniOrb label="MAP" size={56} mounted={menu} hue={STATUS_HUE[status] ?? 0} />
-              </a>
-              <a href="/vision">
-                <MiniOrb label="VISION" size={56} mounted={menu} hue={STATUS_HUE[status] ?? 0} />
-              </a>
-            </div>
-          )}
 
           {/* 받아쓰기 / 응답 자막 — "옴니" 활성화 후에만 표시 */}
           {interacted && (
@@ -222,6 +128,39 @@ export default function Home() {
           )}
         </div>
       </section>
+
+      {/* 하단 글래스 독 — 모드 전환 툴바 (항상 노출). 챗 열리면 숨김 */}
+      {!chatOpen && (
+        <nav className="glass fixed bottom-6 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 rounded-full px-2 py-1.5">
+          {[
+            { label: "VISION", icon: "/icon-vision.svg", href: "/vision" },
+            { label: "MAP", icon: "/icon-map.svg", href: "/map" },
+            { label: "STOCKS", icon: "/icon-stocks.svg", href: "/stocks" },
+            { label: "CHAT", icon: "/icon-chat.svg", onClick: () => { setChatOpen(true); if (!awake) toggleAwake(); } },
+          ].map((it) => {
+            const inner = (
+              <>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={it.icon}
+                  alt=""
+                  className="h-6 w-6"
+                  style={{ filter: "brightness(0) invert(1)", opacity: 0.9 }}
+                  draggable={false}
+                />
+                <span className="text-[10px] tracking-wide text-slate-300">{it.label}</span>
+              </>
+            );
+            const cls =
+              "flex w-[62px] flex-col items-center gap-1 rounded-2xl px-1 py-2 transition hover:bg-sky-400/10 active:scale-95";
+            return it.href ? (
+              <a key={it.label} href={it.href} className={cls}>{inner}</a>
+            ) : (
+              <button key={it.label} onClick={it.onClick} className={cls}>{inner}</button>
+            );
+          })}
+        </nav>
+      )}
 
       {/* CHAT 모드 — 딤 배경 + 하단 오버레이(코어 위치 영향 X) */}
       {chatOpen && (
