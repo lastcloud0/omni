@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { speak, stopSpeaking } from "@/lib/speak";
 
 /**
@@ -28,6 +28,31 @@ export default function StocksPage() {
       setB64(dataUrl);
     };
     reader.readAsDataURL(file);
+  };
+
+  // 클립보드 붙여넣기(Ctrl+V) — 캡처 후 바로 붙여넣기.
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (const it of items) {
+        if (it.type.startsWith("image/")) {
+          onPick(it.getAsFile());
+          e.preventDefault();
+          break;
+        }
+      }
+    };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, []);
+
+  // 드래그 앤 드롭.
+  const [dragOver, setDragOver] = useState(false);
+  const onDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setDragOver(false);
+    onPick(e.dataTransfer.files?.[0]);
   };
 
   const brief = async (prompt: string) => {
@@ -86,15 +111,20 @@ export default function StocksPage() {
           </p>
         </div>
 
-        {/* 업로드 영역 */}
+        {/* 업로드 영역 — 클릭 / 붙여넣기(Ctrl+V) / 드래그앤드롭 */}
         {!imgUrl ? (
           <button
             onClick={() => fileRef.current?.click()}
-            className="glass flex h-44 flex-col items-center justify-center gap-2 rounded-2xl border-dashed text-slate-300 transition hover:text-sky-200"
+            onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+            onDragLeave={() => setDragOver(false)}
+            onDrop={onDrop}
+            className={`glass flex h-44 flex-col items-center justify-center gap-2 rounded-2xl border-dashed text-slate-300 transition ${
+              dragOver ? "border-sky-400/70 bg-sky-400/10 text-sky-200" : "hover:text-sky-200"
+            }`}
           >
             <span className="text-3xl">📷</span>
-            <span className="text-[13px]">스크린샷 올리기 (탭)</span>
-            <span className="text-[11px] text-slate-500">갤러리/카메라에서 선택</span>
+            <span className="text-[13px]">스크린샷 올리기</span>
+            <span className="text-[11px] text-slate-500">탭 · 붙여넣기(Ctrl+V) · 드래그</span>
           </button>
         ) : (
           <div className="glass overflow-hidden rounded-2xl p-2">
