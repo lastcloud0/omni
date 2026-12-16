@@ -136,6 +136,7 @@ export default function Home() {
             const items = [
               { label: "VISION", href: "/vision" },
               { label: "MAP", href: "/map" },
+              { label: "STOCKS", href: "/stocks" },
               { label: "CHAT", onClick: () => { setChatOpen(true); if (!awake) toggleAwake(); } },
             ];
             const R = 240;
@@ -186,13 +187,16 @@ export default function Home() {
               style={{ transform: "translate(-50%, 160px)" }}
             >
               <button onClick={() => { setChatOpen(true); if (!awake) toggleAwake(); }}>
-                <MiniOrb label="CHAT" size={60} mounted={menu} hue={STATUS_HUE[status] ?? 0} />
+                <MiniOrb label="CHAT" size={56} mounted={menu} hue={STATUS_HUE[status] ?? 0} />
               </button>
+              <a href="/stocks">
+                <MiniOrb label="STOCKS" size={56} mounted={menu} hue={STATUS_HUE[status] ?? 0} />
+              </a>
               <a href="/map">
-                <MiniOrb label="MAP" size={60} mounted={menu} hue={STATUS_HUE[status] ?? 0} />
+                <MiniOrb label="MAP" size={56} mounted={menu} hue={STATUS_HUE[status] ?? 0} />
               </a>
               <a href="/vision">
-                <MiniOrb label="VISION" size={60} mounted={menu} hue={STATUS_HUE[status] ?? 0} />
+                <MiniOrb label="VISION" size={56} mounted={menu} hue={STATUS_HUE[status] ?? 0} />
               </a>
             </div>
           )}

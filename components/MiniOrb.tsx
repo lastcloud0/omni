@@ -21,6 +21,7 @@ const ICON_SRC: Record<string, string> = {
   VISION: "/icon-vision.svg",
   MAP: "/icon-map.svg",
   CHAT: "/icon-chat.svg",
+  STOCKS: "/icon-stocks.svg",
 };
 
 /**
